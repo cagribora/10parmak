@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>On Parmak</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131b33;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #fb7185;
+      --ok: #34d399;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      gap: 12px;
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 840px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(19, 27, 51, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 12px 18px;
+    }
+
+    .brand {
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: var(--accent);
+      margin-right: 8px;
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-weight: 600;
+      font-size: 14px;
+      align-items: center;
+    }
+
+    .stats span b { color: var(--accent); }
+    .lives b { color: var(--danger); }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    select, button {
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
+
+    select {
+      background: rgba(148, 163, 184, 0.16);
+      color: var(--text);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    button {
+      background: var(--accent);
+      color: #061224;
+    }
+
+    button.secondary {
+      background: rgba(148, 163, 184, 0.18);
+      color: var(--text);
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 840px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 520px;
+      background: linear-gradient(180deg, #070b17 0%, #0e172e 82%, #18132b 100%);
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: rgba(7, 11, 23, 0.82);
+      backdrop-filter: blur(4px);
+      text-align: center;
+      padding: 24px;
+    }
+
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: 34px; }
+    .overlay p { color: var(--muted); max-width: 480px; line-height: 1.5; }
+
+    .input-bar {
+      width: 100%;
+      max-width: 840px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    #wordInput {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 18px;
+      letter-spacing: 0.8px;
+      outline: none;
+    }
+
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      width: 100%;
+      max-width: 840px;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="stats">
+      <span class="brand">ON PARMAK</span>
+      <span>Skor: <b id="score">0</b></span>
+      <span>Hız: <b id="wpm">0</b> KDK</span>
+      <span>Doğruluk: <b id="acc">100%</b></span>
+      <span class="lives">Can: <b id="lives">♥♥♥</b></span>
+    </div>
+    <div class="controls">
+      <select id="lengthMode" title="Kelime uzunluğu filtresi">
+        <option value="all">TDK: Tümü</option>
+        <option value="short">Kısa (3-5 harf)</option>
+        <option value="medium" selected>Orta (5-8 harf)</option>
+        <option value="long">Uzun (8+ harf)</option>
+      </select>
+      <button id="soundBtn" class="secondary" type="button">Ses: Açık</button>
+      <button id="restartBtn" class="secondary" type="button">Sıfırla</button>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="game" width="840" height="520"></canvas>
+    <div id="overlay" class="overlay">
+      <h1 id="overlayTitle">On Parmak</h1>
+      <p id="overlayDesc">
+        Yukarıdan düşen TDK sözcüklerini bakmadan yazarak alttan vur. İlk harfi yazdığında
+        hedef kilitlenir; <b>Esc</b> ile hedefi bırakabilirsin.
+      </p>
+      <button id="startBtn" type="button">Oyunu Başlat</button>
+    </div>
+  </div>
+
+  <div class="input-bar">
+    <input
+      id="wordInput"
+      type="text"
+      autocomplete="off"
+      autocapitalize="off"
+      spellcheck="false"
+      placeholder="On parmak yazmaya başla..."
+      disabled
+    />
+  </div>
+
+  <div class="meta">
+    <span id="dictStatus">Sözlük yükleniyor...</span>
+    <span>Kısayol: ESC hedef bırakır</span>
+  </div>
+
+  <script>
+    const FALLBACK_WORDS = [
+      "kalem", "defter", "pencere", "kitap", "bilgi", "kelime", "sözlük",
+      "klavye", "ekran", "sayfa", "anlam", "dil", "yazım", "okuma", "düşünce",
+      "öğrenci", "öğretmen", "şehir", "orman", "deniz", "güneş", "yıldız", "zaman"
+    ];
+
+    let dictionary = [...FALLBACK_WORDS];
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const scoreEl = document.getElementById("score");
+    const wpmEl = document.getElementById("wpm");
+    const accEl = document.getElementById("acc");
+    const livesEl = document.getElementById("lives");
+    const lengthModeEl = document.getElementById("lengthMode");
+    const dictStatusEl = document.getElementById("dictStatus");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayDesc = document.getElementById("overlayDesc");
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const soundBtn = document.getElementById("soundBtn");
+    const input = document.getElementById("wordInput");
+
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function playTone(freq, duration = 0.07, type = "sine", gainVal = 0.07) {
+      if (!soundEnabled) return;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      gain.gain.value = gainVal;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    async function loadDictionary() {
+      try {
+        const res = await fetch("./tdk-kelimeler.json", { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          dictionary = data;
+          dictStatusEl.textContent = `TDK sözlüğü yüklendi: ${data.length.toLocaleString("tr-TR")} sözcük`;
+          return;
+        }
+      } catch (_) {
+        // Yerel dosya yoksa yedek listeyle devam
+      }
+      dictStatusEl.textContent = `Yerel yedek sözlük aktif (${dictionary.length} sözcük) — tdk-kelimeler.json ekleyerek genişlet`;
+    }
+
+    function getFilteredPool() {
+      const mode = lengthModeEl.value;
+      const filtered = dictionary.filter((w) => {
+        const len = w.length;
+        if (mode === "short") return len >= 3 && len <= 5;
+        if (mode === "medium") return len >= 5 && len <= 8;
+        if (mode === "long") return len >= 8;
+        return true;
+      });
+      return filtered.length ? filtered : dictionary;
+    }
+
+    function normTr(s) {
+      return s.toLocaleLowerCase("tr-TR").trim();
+    }
+
+    let state = {};
+    let lastTime = 0;
+    let animId = null;
+
+    function resetState() {
+      state = {
+        running: false,
+        score: 0,
+        lives: 3,
+        words: [],
+        lasers: [],
+        particles: [],
+        lockedId: null,
+        spawnTimer: 0,
+        turretX: canvas.width / 2,
+        correctChars: 0,
+        totalKeystrokes: 0,
+        startMs: performance.now()
+      };
+      input.value = "";
+      updateHud();
+    }
+
+    function updateHud() {
+      scoreEl.textContent = state.score;
+      livesEl.textContent = "♥".repeat(Math.max(0, state.lives)) || "—";
+      const mins = Math.max((performance.now() - state.startMs) / 60000, 1 / 60);
+      const wpm = state.running ? Math.round((state.correctChars / 5) / mins) : 0;
+      const acc = state.totalKeystrokes
+        ? Math.round((state.correctChars / state.totalKeystrokes) * 100)
+        : 100;
+      wpmEl.textContent = wpm;
+      accEl.textContent = `${acc}%`;
+    }
+
+    function spawnWord() {
+      const pool = getFilteredPool();
+      const text = pool[Math.floor(Math.random() * pool.length)];
+      const pad = 95;
+      const x = pad + Math.random() * (canvas.width - pad * 2);
+      const speed = 28 + Math.min(45, state.score / 120) + Math.random() * 14;
+      state.words.push({
+        id: String(Math.random()) + performance.now(),
+        text,
+        x,
+        y: -22,
+        speed
+      });
+    }
+
+    function spawnExplosion(x, y, color = "#34d399") {
+      for (let i = 0; i < 14; i++) {
+        const a = (Math.PI * 2 * i) / 14;
+        const spd = 60 + Math.random() * 140;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          life: 0.45,
+          color
+        });
+      }
+    }
+
+    function fireLaser(target) {
+      state.turretX = target.x;
+      state.lasers.push({
+        fromX: canvas.width / 2,
+        fromY: canvas.height - 28,
+        toX: target.x,
+        toY: target.y,
+        life: 0.16
+      });
+      spawnExplosion(target.x, target.y, "#34d399");
+      playTone(760, 0.08, "triangle", 0.09);
+    }
+
+    function startGame() {
+      resetState();
+      state.running = true;
+      state.startMs = performance.now();
+      overlay.classList.add("hidden");
+      input.disabled = false;
+      input.focus();
+      spawnWord();
+      lastTime = performance.now();
+      cancelAnimationFrame(animId);
+      animId = requestAnimationFrame(loop);
+    }
+
+    function gameOver() {
+      state.running = false;
+      input.disabled = true;
+      updateHud();
+      overlayTitle.textContent = "Oyun Bitti";
+      overlayDesc.innerHTML =
+        `Skor: <b>${state.score}</b> · Hız: <b>${wpmEl.textContent} KDK</b> · Doğruluk: <b>${accEl.textContent}</b>`;
+      startBtn.textContent = "Tekrar Oyna";
+      overlay.classList.remove("hidden");
+      playTone(170, 0.3, "sawtooth", 0.09);
+    }
+
+    input.addEventListener("input", () => {
+      if (!state.running) return;
+      const typed = normTr(input.value);
+      state.totalKeystrokes += 1;
+
+      if (!typed) {
+        state.lockedId = null;
+        updateHud();
+        return;
+      }
+
+      let target = state.words.find((w) => w.id === state.lockedId);
+      if (!target) {
+        const cands = state.words
+          .filter((w) => normTr(w.text).startsWith(typed))
+          .sort((a, b) => b.y - a.y);
+        if (cands.length) {
+          target = cands[0];
+          state.lockedId = target.id;
+          state.correctChars += 1;
+        } else {
+          playTone(210, 0.06, "square", 0.04);
+          updateHud();
+          return;
+        }
+      } else if (normTr(target.text).startsWith(typed)) {
+        state.correctChars += 1;
+      } else {
+        playTone(210, 0.06, "square", 0.04);
+        updateHud();
+        return;
+      }
+
+      if (typed === normTr(target.text)) {
+        fireLaser(target);
+        state.words = state.words.filter((w) => w.id !== target.id);
+        state.lockedId = null;
+        state.score += target.text.length * 12;
+        input.value = "";
+      }
+      updateHud();
+    });
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        state.lockedId = null;
+        input.value = "";
+      }
+    });
+
+    startBtn.addEventListener("click", startGame);
+    restartBtn.addEventListener("click", startGame);
+    soundBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? "Ses: Açık" : "Ses: Kapalı";
+    });
+
+    function update(dt) {
+      state.spawnTimer += dt;
+      const interval = Math.max(0.9, 2.3 - state.score / 2500);
+      if (state.spawnTimer >= interval) {
+        state.spawnTimer = 0;
+        spawnWord();
+      }
+
+      for (const w of state.words) {
+        w.y += w.speed * dt;
+        if (w.y >= canvas.height - 54) {
+          w.missed = true;
+          state.lives -= 1;
+          if (state.lockedId === w.id) {
+            state.lockedId = null;
+            input.value = "";
+          }
+          spawnExplosion(w.x, canvas.height - 54, "#fb7185");
+          playTone(150, 0.18, "sawtooth", 0.08);
+          updateHud();
+          if (state.lives <= 0) {
+            gameOver();
+            return;
+          }
+        }
+      }
+
+      state.words = state.words.filter((w) => !w.missed);
+      state.lasers = state.lasers.filter((l) => (l.life -= dt) > 0);
+      state.particles = state.particles.filter((p) => {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        return p.life > 0;
+      });
+
+      const locked = state.words.find((w) => w.id === state.lockedId);
+      const goalX = locked ? locked.x : canvas.width / 2;
+      state.turretX += (goalX - state.turretX) * Math.min(1, dt * 10);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "rgba(251, 113, 133, 0.35)";
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height - 54);
+      ctx.lineTo(canvas.width, canvas.height - 54);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      for (const l of state.lasers) {
+        ctx.strokeStyle = "#34d399";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(l.fromX, l.fromY);
+        ctx.lineTo(l.toX, l.toY);
+        ctx.stroke();
+      }
+
+      const typed = normTr(input.value);
+      ctx.font = "700 20px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "center";
+
+      for (const w of state.words) {
+        const isLocked = w.id === state.lockedId;
+        const padX = 14;
+        const textW = ctx.measureText(w.text).width;
+
+        ctx.fillStyle = isLocked ? "rgba(56, 189, 248, 0.22)" : "rgba(19, 27, 51, 0.9)";
+        ctx.strokeStyle = isLocked ? "#38bdf8" : "rgba(148, 163, 184, 0.35)";
+        ctx.lineWidth = isLocked ? 2 : 1;
+        ctx.beginPath();
+        ctx.roundRect(w.x - textW / 2 - padX, w.y - 24, textW + padX * 2, 36, 9);
+        ctx.fill();
+        ctx.stroke();
+
+        if (isLocked && normTr(w.text).startsWith(typed)) {
+          const matched = w.text.slice(0, typed.length);
+          const rest = w.text.slice(typed.length);
+          const startX = w.x - textW / 2;
+
+          ctx.textAlign = "left";
+          ctx.fillStyle = "#34d399";
+          ctx.fillText(matched, startX, w.y);
+          const matchedW = ctx.measureText(matched).width;
+          ctx.fillStyle = "#eef2ff";
+          ctx.fillText(rest, startX + matchedW, w.y);
+          ctx.textAlign = "center";
+        } else {
+          ctx.fillStyle = "#eef2ff";
+          ctx.fillText(w.text, w.x, w.y);
+        }
+      }
+
+      for (const p of state.particles) {
+        ctx.globalAlpha = Math.max(0, p.life * 2);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.moveTo(state.turretX, canvas.height - 44);
+      ctx.lineTo(state.turretX - 20, canvas.height - 10);
+      ctx.lineTo(state.turretX + 20, canvas.height - 10);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      if (state.running) {
+        update(dt);
+        updateHud();
+      }
+      draw();
+      if (state.running || state.particles.length || state.lasers.length) {
+        animId = requestAnimationFrame(loop);
+      }
+    }
+
+    loadDictionary().then(() => {
+      resetState();
+      draw();
+    });
+  </script>
+</body>
+</html>
+
